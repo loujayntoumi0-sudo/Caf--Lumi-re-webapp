@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Café Lumière - Menu</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="header-content">
+            <div class="logo">☕ Café Lumière</div>
+            <nav>
+                <ul>
+                    <li><a href="accueil.html">Accueil</a></li>
+                    <li><a href="#menu">Menu</a></li>
+                    <li><a href="contact.html">Contact</a></li>
+                    <li><a href="backend/admin/index.php">Admin</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Menu Section -->
+    <section class="menu-section">
+        <div class="menu-header">
+            <h1>Notre Menu</h1>
+            <p style="font-size: 1.2rem; color: #666;">Découvrez nos délicieuses créations</p>
+        </div>
+
+        <!-- Contrôles -->
+        <div class="controls">
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-category="tous">Tous</button>
+                <button class="filter-btn" data-category="Boissons">Boissons</button>
+                <button class="filter-btn" data-category="Pâtisseries">Pâtisseries</button>
+                <button class="filter-btn" data-category="Sandwichs">Sandwichs</button>
+            </div>
+            <div class="sort-container">
+                <span>Trier par:</span>
+                <button class="sort-btn" data-sort="price-asc">Prix ↑</button>
+                <button class="sort-btn" data-sort="price-desc">Prix ↓</button>
+            </div>
+        </div>
+
+        <!-- Grille de produits -->
+        <div class="products-grid" id="productsGrid"></div>
+    </section>
+
+    <!-- Icône panier -->
+    <div class="cart-icon" id="cartIcon" onclick="openCartModal()">
+        🛒
+        <span class="cart-count" id="cartCount">0</span>
+    </div>
+
+    <!-- Modal Facture -->
+    <div class="modal" id="cartModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Votre Commande</h2>
+                <span class="close-modal" id="closeModal" onclick="closeCartModal()">&times;</span>
+            </div>
+            <div id="cartItems"></div>
+            <div class="cart-total" id="cartTotal"></div>
+            <button type="button" class="checkout-btn" onclick="startCheckout()">Commander</button>
+
+            <form id="checkoutForm" class="checkout-form" style="display: none;" onsubmit="submitCheckout(event)">
+                <h3>Informations de commande</h3>
+                <label for="customerName">Nom complet</label>
+                <input type="text" id="customerName" name="customerName" required placeholder="Entrez votre nom">
+                <label for="customerEmail">Email</label>
+                <input type="email" id="customerEmail" name="customerEmail" required placeholder="Entrez votre email">
+                <div id="checkoutStatus" style="margin-top: 0.75rem; color: #b33; font-size: 0.95rem;"></div>
+                <button type="submit" class="checkout-btn">Valider la commande</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>Contact</h3>
+                <p>📍 123 Rue de la Paix, Sousse</p>
+                <p>📞 +216 12 345 678</p>
+                <p>✉️ contact@cafelumiere.tn</p>
+            </div>
+            <div class="footer-section">
+                <h3>Horaires</h3>
+                <p>Lundi - Vendredi: 7h - 20h</p>
+                <p>Samedi: 8h - 22h</p>
+                <p>Dimanche: 9h - 19h</p>
+            </div>
+            <div class="footer-section">
+                <h3>Suivez-nous</h3>
+                <p>📘 Facebook | 📷 Instagram</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script>
+        const BACKEND_MENU_API = './backend/api/menu.php';
+        let products = [];
+        let cart = [];
+        let currentCategory = 'tous';
+        let currentSort = null;
+
+        async function loadProducts() {
+            try {
+                const response = await fetch(BACKEND_MENU_API);
+                const result = await response.json();
+                if (result.success) {
+                    products = result.data.map(item => ({
+                        id: item.id,
+                        name: item.name,
+                        category: item.category,
+                        price: parseFloat(item.price),
+                        image: item.image_url || 'https://via.placeholder.com/400?text=Image+manquante',
+                        description: item.description || '',
+                        available: item.available == 1
+                    }));
+                    filterProducts(currentCategory);
+                } else {
+                    document.getElementById('productsGrid').innerHTML = '<p style="color:#999;">Impossible de charger le menu pour le moment.</p>';
+                    console.error('Menu API error:', result.message);
+                }
+            } catch (error) {
+                document.getElementById('productsGrid').innerHTML = '<p style="color:#999;">Impossible de charger le menu pour le moment.</p>';
+                console.error('Fetch error:', error);
+            }
+        }
+
+        // Afficher les produits
+        function displayProducts(productsToDisplay) {
+            const grid = document.getElementById('productsGrid');
+            grid.innerHTML = '';
+            
+            productsToDisplay.forEach(product => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                card.innerHTML = `
+                    <img src="${product.image}" alt="${product.name}" class="product-image">
+                    <div class="product-info">
+                        <div class="product-category">${product.category.replace('-', ' ')}</div>
+                        <h3 class="product-name">${product.name}</h3>
+                        <p class="product-description">${product.description}</p>
+                        <div class="product-footer">
+                            <span class="product-price">${product.price.toFixed(2)} DT</span>
+                            <button class="add-to-cart" onclick="addToCart(${product.id})">Ajouter</button>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Filtrer les produits
+        function filterProducts(category) {
+            currentCategory = category;
+            let filtered = category === 'tous' ? products : products.filter(p => p.category === category);
+            
+            if (currentSort) {
+                filtered = sortProducts(filtered, currentSort);
+            }
+            
+            displayProducts(filtered);
+        }
+
+        // Trier les produits
+        function sortProducts(productsArray, sortType) {
+            const sorted = [...productsArray];
+            if (sortType === 'price-asc') {
+                sorted.sort((a, b) => a.price - b.price);
+            } else if (sortType === 'price-desc') {
+                sorted.sort((a, b) => b.price - a.price);
+            }
+            return sorted;
+        }
+
+        // Ajouter au panier
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            const existingItem = cart.find(item => item.id === productId);
+            
+            if (existingItem) {
+                existingItem.quantity++;
+            } else {
+                cart.push({ ...product, quantity: 1 });
+            }
+            
+            updateCartCount();
+        }
+
+        // Mettre à jour le compteur du panier
+        function updateCartCount() {
+            const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+            document.getElementById('cartCount').textContent = count;
+            saveCart();
+        }
+
+        function saveCart() {
+            localStorage.setItem('cafeLumiereCart', JSON.stringify(cart));
+        }
+
+        function loadCart() {
+            const savedCart = localStorage.getItem('cafeLumiereCart');
+            if (savedCart) {
+                try {
+                    cart = JSON.parse(savedCart);
+                } catch (error) {
+                    cart = [];
+                }
+            }
+            updateCartCount();
+        }
+
+        async function submitOrder(customerName, customerEmail, orderTotal) {
+            const orderItems = cart.map(item => ({
+                id: item.id,
+                name: item.name,
+                price: item.price,
+                quantity: item.quantity,
+                total_price: item.price * item.quantity
+            }));
+
+            try {
+                const response = await fetch('./backend/api/order.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        customer_name: customerName,
+                        customer_email: customerEmail,
+                        total: orderTotal,
+                        items: orderItems
+                    })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    return result;
+                }
+                return null;
+            } catch (error) {
+                console.error('Order submission error:', error);
+                return null;
+            }
+        }
+
+        // Afficher le panier
+        function displayCart() {
+            const cartItems = document.getElementById('cartItems');
+            const cartTotal = document.getElementById('cartTotal');
+            const checkoutSection = document.getElementById('checkoutForm');
+            
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<p style="text-align: center; color: #999;">Votre panier est vide</p>';
+                cartTotal.innerHTML = '';
+                if (checkoutSection) {
+                    checkoutSection.style.display = 'none';
+                }
+                return;
+            }
+            
+            cartItems.innerHTML = '';
+            cart.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'cart-item';
+                itemDiv.innerHTML = `
+                    <div class="cart-item-info">
+                        <div class="cart-item-name">${item.name}</div>
+                        <div style="color: #999; font-size: 0.9rem;">${item.price.toFixed(2)} DT × ${item.quantity}</div>
+                    </div>
+                    <div class="cart-item-controls">
+                        <button class="quantity-btn" onclick="changeQuantity(${item.id}, -1)">-</button>
+                        <span style="font-weight: 600;">${item.quantity}</span>
+                        <button class="quantity-btn" onclick="changeQuantity(${item.id}, 1)">+</button>
+                        <span style="font-weight: 700; color: #d4a574; margin-left: 1rem;">${(item.price * item.quantity).toFixed(2)} DT</span>
+                    </div>
+                `;
+                cartItems.appendChild(itemDiv);
+            });
+            
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const tax = subtotal * 0.1;
+            const total = subtotal + tax;
+            
+            cartTotal.innerHTML = `
+                <div class="total-line">
+                    <span>Sous-total:</span>
+                    <span>${subtotal.toFixed(2)} DT</span>
+                </div>
+                <div class="total-line">
+                    <span>TVA (10%):</span>
+                    <span>${tax.toFixed(2)} DT</span>
+                </div>
+                <div class="total-line grand-total">
+                    <span>Total:</span>
+                    <span>${total.toFixed(2)} DT</span>
+                </div>
+            `;
+        }
+
+        // Changer la quantité
+        function changeQuantity(productId, change) {
+            const item = cart.find(i => i.id === productId);
+            if (item) {
+                item.quantity += change;
+                if (item.quantity <= 0) {
+                    cart = cart.filter(i => i.id !== productId);
+                }
+                updateCartCount();
+                displayCart();
+            }
+        }
+
+        // Commander
+        function startCheckout() {
+            if (cart.length === 0) {
+                alert('Votre panier est vide !');
+                return;
+            }
+            const checkoutSection = document.getElementById('checkoutForm');
+            const statusMessage = document.getElementById('checkoutStatus');
+            statusMessage.textContent = '';
+            checkoutSection.style.display = 'block';
+            const customerNameInput = document.getElementById('customerName');
+            const customerEmailInput = document.getElementById('customerEmail');
+            customerNameInput.focus();
+        }
+
+        async function submitCheckout(event) {
+            event.preventDefault();
+            const customerName = document.getElementById('customerName').value.trim();
+            const customerEmail = document.getElementById('customerEmail').value.trim();
+            const statusMessage = document.getElementById('checkoutStatus');
+
+            if (!customerName || !customerEmail) {
+                statusMessage.textContent = 'Veuillez renseigner votre nom et votre email.';
+                return;
+            }
+
+            const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+            const orderTotal = subtotal + subtotal * 0.1;
+            const result = await submitOrder(customerName, customerEmail, orderTotal);
+
+            if (result && result.success) {
+                statusMessage.style.color = '#2a7a2a';
+                statusMessage.textContent = 'Commande confirmée ! Référence : ' + result.data.order_id + '. Merci de votre visite.';
+                cart = [];
+                saveCart();
+                updateCartCount();
+                displayCart();
+                document.getElementById('checkoutForm').style.display = 'none';
+                setTimeout(() => {
+                    document.getElementById('cartModal').classList.remove('active');
+                }, 1400);
+            } else {
+                statusMessage.style.color = '#b33';
+                statusMessage.textContent = 'Erreur lors de l\'envoi de la commande. Veuillez réessayer plus tard.';
+            }
+        }
+
+        // Event listeners pour les filtres
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                filterProducts(this.dataset.category);
+            });
+        });
+
+        // Event listeners pour le tri
+        document.querySelectorAll('.sort-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                currentSort = this.dataset.sort;
+                filterProducts(currentCategory);
+            });
+        });
+
+        function openCartModal() {
+            displayCart();
+            const modal = document.getElementById('cartModal');
+            if (modal) {
+                modal.style.display = 'flex';
+                modal.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        function closeCartModal() {
+            const modal = document.getElementById('cartModal');
+            if (modal) {
+                modal.style.display = 'none';
+                modal.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+        }
+
+        // Modal
+        const cartIconEl = document.getElementById('cartIcon');
+        if (cartIconEl) {
+            cartIconEl.addEventListener('click', openCartModal);
+        }
+
+        const closeModalEl = document.getElementById('closeModal');
+        if (closeModalEl) {
+            closeModalEl.addEventListener('click', closeCartModal);
+        }
+
+        // Fermer le modal en cliquant à l'extérieur
+        const cartModalEl = document.getElementById('cartModal');
+        if (cartModalEl) {
+            cartModalEl.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    closeCartModal();
+                }
+            });
+        }
+
+        // Initialiser l'affichage
+        loadCart();
+        loadProducts();
+    </script>
+</body>
+</html>

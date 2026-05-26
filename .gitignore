@@ -1,0 +1,43 @@
+# PHP specific
+*.log
+*.sql
+*.sqlite
+error_log
+php_error.log
+
+# Environment files
+.env
+.env.local
+.env.production
+
+# Dependencies
+vendor/
+composer.lock
+composer.phar
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/*.log
+!logs/.gitkeep
+
+# Cache
+.cache/
+tmp/
+
+# Uploads (if any)
+uploads/
+temp/
+
+# Backup files
+*.bak
+*.backup
